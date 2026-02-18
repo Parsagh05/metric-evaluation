@@ -13,5 +13,7 @@ llm_logs/
 
 # Environment
 .env
+.env.*
+!.env.example
 venv/
 env/
