@@ -8,11 +8,13 @@ A clean, extensible pipeline for evaluating reasoning metrics on model checkpoin
 llm_eval/
 ├── main.py                     ← entry point
 ├── config.py                   ← all settings (model, sampling, API, paths)
-├── llm_client.py               ← OpenAI wrapper, caching, XML logging
+├── llm_client.py               ← OpenAI wrapper, caching, XML parsing
 ├── data_loader.py              ← checkpoint discovery, item loading, sampling
 ├── evaluator.py                ← per-item orchestration
-├── results.py                  ← CSV / Excel / plot generation
+├── results.py                  ← backward-compatible facade over reporting/
+├── pyproject.toml              ← project metadata, dependencies, linter config
 ├── requirements.txt
+├── .env.example                ← copy to .env and fill in your API key
 │
 ├── metrics/
 │   ├── base.py                 ← MetricResult dataclass + abstract BaseMetric
@@ -20,14 +22,19 @@ llm_eval/
 │   ├── counting.py             ← CountingMetric class (list of examples)
 │   └── registry.py             ← METRICS dict – add new metrics here
 │
-└── prompts/
-    ├── binary/
-    │   └── uncertainty_language.py   ← example binary metric prompt
-    └── counting/
-        ├── branchiness.py
-        ├── backtracking.py
-        ├── self_verification.py
-        └── neg_constraint.py
+├── prompts/
+│   ├── binary/
+│   │   └── uncertainty_language.py   ← example binary metric prompt
+│   └── counting/
+│       ├── branchiness.py
+│       ├── backtracking.py
+│       ├── self_verification.py
+│       └── neg_constraint.py
+│
+└── reporting/                  ← output-generation package
+    ├── csv.py                  ← per-checkpoint CSV writing + debug logs
+    ├── excel.py                ← colour-coded Excel workbook builder
+    └── plots.py                ← evolution line plots + tier bar charts
 ```
 
 ## Metric types
@@ -46,10 +53,39 @@ The LLM does **not** produce a number.  Instead it returns a list of concrete **
 
 ```bash
 pip install -r requirements.txt
+# or, using pyproject.toml:
+pip install -e .
 
-# Edit config.py to set your API key, model, and paths
+# Set up credentials
+cp .env.example .env          # then fill in OPENAI_API_KEY (and optionally OPENAI_BASE_URL)
+
+# Edit config.py to set your model, sampling, and paths
 python main.py
 ```
+
+## LLM output format
+
+The judge LLM responds in **XML** (plain text mode, no JSON mode).
+
+**Binary metrics** expect:
+```xml
+<detected>true</detected>
+<reasoning>…</reasoning>
+<evidence>…</evidence>
+```
+
+**Counting metrics** expect:
+```xml
+<analysis>…</analysis>
+<matches>
+  <match>
+    <excerpt>…</excerpt>
+    <explanation>…</explanation>
+  </match>
+</matches>
+```
+
+The `_parse_xml_response()` function in `llm_client.py` handles extraction and maps the tags back to the same Pydantic schemas used throughout the pipeline.
 
 ## How to add a new metric
 
